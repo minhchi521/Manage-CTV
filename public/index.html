@@ -138,6 +138,7 @@ let adminPin = null; // kept in memory + localStorage for this browser only
 let config = null;
 let dataCache = {};
 let pollTimer = null;
+let formOpenKey = null; // tracks which slot currently has an open registration form, to avoid wiping it on poll
 
 function fmtDate(d){
   const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0');
@@ -301,10 +302,12 @@ function showAddForm(slotEl, dateStr, slotKey, addBtn){
   `;
   addBtn.insertAdjacentElement('beforebegin', form);
   addBtn.classList.add('hidden');
+  formOpenKey = dateStr + '|' + slotKey;
 
   form.querySelector('#tmp_cancel').onclick = ()=>{
     form.remove();
     addBtn.classList.remove('hidden');
+    formOpenKey = null;
   };
   form.querySelector('#tmp_submit').onclick = async ()=>{
     const name = form.querySelector('#tmp_name').value.trim();
@@ -324,6 +327,7 @@ async function addRegistration(dateStr, slotKey, reg){
   const backup = JSON.parse(JSON.stringify(current));
   current[slotKey].push(reg);
   dataCache[dateStr] = current;
+  formOpenKey = null;
   render();
   try{
     const result = await api(`/api/days/${dateStr}/register`, {
@@ -358,7 +362,9 @@ async function pollLoop(){
     const [cfg, days] = await Promise.all([api('/api/config'), api('/api/days')]);
     config = cfg;
     dataCache = days;
-    render();
+    if(!formOpenKey){
+      render();
+    }
     document.getElementById('statusText').textContent = 'Đã đồng bộ lúc ' + new Date().toLocaleTimeString('vi-VN');
   }catch(err){
     document.getElementById('statusText').textContent = 'Mất kết nối, đang thử lại...';
