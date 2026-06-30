@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lịch trực Văn phòng - Phòng CT-CTSV</title>
+<style>
+  :root{
+    --bg:#f5f5f3; --card:#ffffff; --border:#e2e0da; --border-strong:#cfccc3;
+    --text:#222220; --text-2:#6b6a64; --text-muted:#9a988f;
+    --accent:#185fa5; --accent-bg:#e6f1fb; --accent-text:#0c447c;
+    --danger:#a32d2d; --danger-bg:#fcebeb;
+    --success:#3b6d11; --success-bg:#eaf3de;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+    background:var(--bg); color:var(--text); padding:20px;
+  }
+  .wrap{max-width:980px;margin:0 auto;}
+  h1{font-size:20px;font-weight:600;margin:0 0 4px;}
+  .sub{font-size:13px;color:var(--text-2);margin:0 0 20px;}
+  .panel{
+    background:var(--card); border:1px solid var(--border); border-radius:12px;
+    padding:16px 18px; margin-bottom:16px;
+  }
+  .panel h2{font-size:14px;font-weight:600;margin:0 0 10px;}
+  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;}
+  label{font-size:12px;color:var(--text-2);display:block;margin-bottom:4px;}
+  input,select{
+    font-size:14px; padding:8px 10px; border:1px solid var(--border-strong);
+    border-radius:8px; background:#fff; color:var(--text); outline:none;
+  }
+  input:focus,select:focus{border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-bg);}
+  button{
+    font-size:13px; font-weight:500; padding:8px 14px; border-radius:8px;
+    border:1px solid var(--border-strong); background:#fff; color:var(--text);
+    cursor:pointer;
+  }
+  button:hover{background:#f1f0ec;}
+  button.primary{background:var(--accent); color:#fff; border-color:var(--accent);}
+  button.primary:hover{opacity:0.92; background:var(--accent);}
+  button.small{padding:5px 10px; font-size:12px;}
+  .badge{
+    display:inline-block; font-size:11px; padding:2px 8px; border-radius:20px;
+    background:var(--accent-bg); color:var(--accent-text); font-weight:500;
+  }
+  .day-card{
+    background:var(--card); border:1px solid var(--border); border-radius:12px;
+    margin-bottom:14px; overflow:hidden;
+  }
+  .day-head{
+    padding:10px 16px; background:#faf9f6; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .day-head .date{font-weight:600; font-size:14px;}
+  .day-head .dow{font-size:12px; color:var(--text-2); margin-left:6px;}
+  .slots{display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--border);}
+  @media(max-width:640px){.slots{grid-template-columns:1fr;}}
+  .slot{background:#fff; padding:12px 16px;}
+  .slot-title{font-size:12px; font-weight:600; color:var(--text-2); text-transform:uppercase; letter-spacing:.3px; margin-bottom:8px;}
+  .reg-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:6px 10px; background:var(--success-bg); border-radius:6px; margin-bottom:6px;
+    font-size:13px;
+  }
+  .reg-item .info{color:#27500a;}
+  .reg-item .info b{display:block; font-size:13px;}
+  .reg-item .info span{font-size:11px; color:#3b6d11;}
+  .reg-item button{padding:2px 7px; font-size:11px; border:none; background:transparent; color:var(--danger);}
+  .empty-note{font-size:12px; color:var(--text-muted); padding:6px 0;}
+  .add-btn{
+    width:100%; text-align:center; padding:7px; font-size:12px; margin-top:4px;
+    border:1px dashed var(--border-strong); border-radius:6px; background:transparent; color:var(--accent-text);
+  }
+  .add-btn:hover{background:var(--accent-bg);}
+  .form-mini{margin-top:8px; padding:10px; background:#faf9f6; border-radius:8px; border:1px solid var(--border);}
+  .form-mini input{width:100%; margin-bottom:6px;}
+  .form-mini .actions{display:flex; gap:6px; margin-top:4px;}
+  .form-mini .actions button{flex:1;}
+  .topbar{display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:16px;}
+  .status{font-size:12px; color:var(--text-muted); display:flex; align-items:center; gap:5px;}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--success); display:inline-block;}
+  .hidden{display:none !important;}
+  .setup-hint{font-size:12px; color:var(--text-muted); margin-top:8px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Lịch trực văn phòng - Phòng Chính trị Công tác Sinh viên</h1>
+  <p class="sub">Chọn ngày bắt đầu, cộng tác viên tự đăng ký ca trực, dữ liệu cập nhật theo thời gian thực.</p>
+
+  <p style="font-size:11.5px; color:var(--text-muted); margin:-10px 0 16px;">
+    <a href="#" id="adminLoginLink" style="color:var(--text-muted); text-decoration:underline;">Đăng nhập quản trị</a>
+    <span id="adminLogoutWrap" class="hidden"> · <a href="#" id="adminLogoutLink" style="color:var(--text-muted); text-decoration:underline;">Thoát quản trị</a></span>
+  </p>
+
+  <div class="topbar">
+    <div class="status"><span class="dot"></span><span id="statusText">Đang đồng bộ...</span></div>
+    <div style="display:flex; gap:8px;">
+      <span id="roleBadge" class="badge">Cộng tác viên</span>
+      <button id="copyLinkBtn" class="small hidden">Sao chép link CTV</button>
+      <button id="exportBtn" class="small primary hidden">Xuất file Excel</button>
+    </div>
+  </div>
+
+  <div class="panel hidden" id="setupPanel">
+    <h2>Thiết lập lịch (quản trị)</h2>
+    <div class="row">
+      <div>
+        <label>Ngày bắt đầu trực</label>
+        <input type="date" id="startDateInput">
+      </div>
+      <div>
+        <label>Số ngày trực</label>
+        <input type="number" id="numDaysInput" min="1" max="60" value="14" style="width:90px;">
+      </div>
+      <div>
+        <button class="primary" id="setupBtn">Tạo / Cập nhật lịch</button>
+      </div>
+    </div>
+    <p class="setup-hint">Sau khi tạo, mọi người vào link đều thấy lịch và có thể đăng ký ca trực. Tạo lại để thay đổi ngày bắt đầu hoặc số ngày (không xoá đăng ký đã có).</p>
+  </div>
+
+  <div id="calendarRoot"></div>
+</div>
+
+<script>
+const LOCATIONS = ['Sư Vạn Hạnh', 'Hóc Môn'];
+const SHIFTS = [
+  {key:'sang', label:'Buổi sáng (08g00 - 12g00)'},
+  {key:'chieu', label:'Buổi chiều (13g00/13g30 - 16g00/16g30)'}
+];
+const DOW = ['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'];
+
+let isAdmin = false;
+let adminPin = null; // kept in memory + localStorage for this browser only
+let config = null;
+let dataCache = {};
+let pollTimer = null;
+
+function fmtDate(d){
+  const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+function fmtDateVN(d){
+  return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+}
+
+async function api(path, opts){
+  const res = await fetch(path, Object.assign({headers:{'Content-Type':'application/json'}}, opts||{}));
+  let body = null;
+  try{ body = await res.json(); }catch(e){}
+  if(!res.ok){
+    throw new Error((body && body.error) || ('Lỗi server: ' + res.status));
+  }
+  return body;
+}
+
+function updateRoleUI(){
+  const badge = document.getElementById('roleBadge');
+  const copyBtn = document.getElementById('copyLinkBtn');
+  const exportBtn = document.getElementById('exportBtn');
+  const loginLink = document.getElementById('adminLoginLink');
+  const logoutWrap = document.getElementById('adminLogoutWrap');
+  if(isAdmin){
+    badge.textContent = 'Quản trị (Admin)';
+    badge.style.background = 'var(--danger-bg)';
+    badge.style.color = 'var(--danger)';
+    copyBtn.classList.remove('hidden');
+    exportBtn.classList.remove('hidden');
+    loginLink.classList.add('hidden');
+    logoutWrap.classList.remove('hidden');
+  } else {
+    badge.textContent = 'Cộng tác viên';
+    badge.style.background = '';
+    badge.style.color = '';
+    copyBtn.classList.add('hidden');
+    exportBtn.classList.add('hidden');
+    loginLink.classList.remove('hidden');
+    logoutWrap.classList.add('hidden');
+  }
+}
+
+function setAdminState(on, pin){
+  isAdmin = on;
+  adminPin = on ? pin : null;
+  try{
+    if(on){ localStorage.setItem('duty_admin_pin', pin); }
+    else{ localStorage.removeItem('duty_admin_pin'); }
+  }catch(e){}
+  updateRoleUI();
+}
+
+function getDateList(){
+  if(!config) return [];
+  const list = [];
+  const start = new Date(config.startDate + 'T00:00:00');
+  for(let i=0;i<config.numDays;i++){
+    const d = new Date(start);
+    d.setDate(start.getDate()+i);
+    list.push(fmtDate(d));
+  }
+  return list;
+}
+
+function escapeHtml(s){
+  return String(s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function render(){
+  const root = document.getElementById('calendarRoot');
+  const setupPanel = document.getElementById('setupPanel');
+
+  if(!config){
+    root.innerHTML = '<p style="color:var(--text-muted); font-size:13px; text-align:center; padding:30px 0;">Chưa có lịch trực nào. Vui lòng thiết lập ngày bắt đầu ở trên.</p>';
+    setupPanel.classList.remove('hidden');
+    return;
+  }
+
+  setupPanel.classList.toggle('hidden', !isAdmin);
+  if(isAdmin){
+    document.getElementById('startDateInput').value = config.startDate;
+    document.getElementById('numDaysInput').value = config.numDays;
+  }
+
+  const dates = getDateList();
+  root.innerHTML = '';
+  dates.forEach(dateStr=>{
+    const d = new Date(dateStr + 'T00:00:00');
+    const card = document.createElement('div');
+    card.className = 'day-card';
+
+    const head = document.createElement('div');
+    head.className = 'day-head';
+    head.innerHTML = `<div><span class="date">${fmtDateVN(d)}</span><span class="dow">${DOW[d.getDay()]}</span></div>`;
+    card.appendChild(head);
+
+    const slots = document.createElement('div');
+    slots.className = 'slots';
+
+    LOCATIONS.forEach(loc=>{
+      SHIFTS.forEach(shift=>{
+        const slotKey = loc+'__'+shift.key;
+        const slotData = (dataCache[dateStr] && dataCache[dateStr][slotKey]) || [];
+
+        const slotEl = document.createElement('div');
+        slotEl.className = 'slot';
+        const title = document.createElement('div');
+        title.className = 'slot-title';
+        title.textContent = `${loc} · ${shift.label}`;
+        slotEl.appendChild(title);
+
+        if(slotData.length === 0){
+          const note = document.createElement('div');
+          note.className = 'empty-note';
+          note.textContent = 'Chưa có sinh viên đăng ký';
+          slotEl.appendChild(note);
+        } else {
+          slotData.forEach((reg, idx)=>{
+            const item = document.createElement('div');
+            item.className = 'reg-item';
+            item.innerHTML = `<div class="info"><b>${escapeHtml(reg.name)}</b><span>${escapeHtml(reg.mssv)} · ${escapeHtml(reg.phone)}</span></div>`;
+            if(isAdmin){
+              const delBtn = document.createElement('button');
+              delBtn.textContent = 'Xoá';
+              delBtn.onclick = ()=> removeRegistration(dateStr, slotKey, idx);
+              item.appendChild(delBtn);
+            }
+            slotEl.appendChild(item);
+          });
+        }
+
+        const addBtn = document.createElement('button');
+        addBtn.className = 'add-btn';
+        addBtn.textContent = '+ Đăng ký trực';
+        addBtn.onclick = ()=> showAddForm(slotEl, dateStr, slotKey, addBtn);
+        slotEl.appendChild(addBtn);
+
+        slots.appendChild(slotEl);
+      });
+    });
+
+    card.appendChild(slots);
+    root.appendChild(card);
+  });
+}
+
+function showAddForm(slotEl, dateStr, slotKey, addBtn){
+  if(slotEl.querySelector('.form-mini')) return;
+  const form = document.createElement('div');
+  form.className = 'form-mini';
+  form.innerHTML = `
+    <input type="text" placeholder="Họ và tên" id="tmp_name">
+    <input type="text" placeholder="MSSV" id="tmp_mssv">
+    <input type="text" placeholder="Số điện thoại" id="tmp_phone">
+    <div class="actions">
+      <button class="primary small" type="button" id="tmp_submit">Xác nhận</button>
+      <button class="small" type="button" id="tmp_cancel">Huỷ</button>
+    </div>
+  `;
+  addBtn.insertAdjacentElement('beforebegin', form);
+  addBtn.classList.add('hidden');
+
+  form.querySelector('#tmp_cancel').onclick = ()=>{
+    form.remove();
+    addBtn.classList.remove('hidden');
+  };
+  form.querySelector('#tmp_submit').onclick = async ()=>{
+    const name = form.querySelector('#tmp_name').value.trim();
+    const mssv = form.querySelector('#tmp_mssv').value.trim();
+    const phone = form.querySelector('#tmp_phone').value.trim();
+    if(!name || !mssv || !phone){
+      alert('Vui lòng nhập đầy đủ Họ tên, MSSV và số điện thoại.');
+      return;
+    }
+    await addRegistration(dateStr, slotKey, {name, mssv, phone});
+  };
+}
+
+async function addRegistration(dateStr, slotKey, reg){
+  const current = dataCache[dateStr] || {};
+  if(!current[slotKey]) current[slotKey] = [];
+  const backup = JSON.parse(JSON.stringify(current));
+  current[slotKey].push(reg);
+  dataCache[dateStr] = current;
+  render();
+  try{
+    const result = await api(`/api/days/${dateStr}/register`, {
+      method:'POST',
+      body: JSON.stringify({slotKey, name:reg.name, mssv:reg.mssv, phone:reg.phone})
+    });
+    dataCache = result.days;
+    render();
+  }catch(err){
+    dataCache[dateStr] = backup;
+    render();
+    alert('Đăng ký thất bại: ' + err.message);
+  }
+}
+
+async function removeRegistration(dateStr, slotKey, idx){
+  if(!confirm('Bạn có chắc muốn xoá đăng ký này?')) return;
+  try{
+    const result = await api(`/api/days/${dateStr}/remove`, {
+      method:'POST',
+      body: JSON.stringify({slotKey, index: idx, pin: adminPin})
+    });
+    dataCache = result.days;
+    render();
+  }catch(err){
+    alert('Xoá thất bại: ' + err.message);
+  }
+}
+
+async function pollLoop(){
+  try{
+    const [cfg, days] = await Promise.all([api('/api/config'), api('/api/days')]);
+    config = cfg;
+    dataCache = days;
+    render();
+    document.getElementById('statusText').textContent = 'Đã đồng bộ lúc ' + new Date().toLocaleTimeString('vi-VN');
+  }catch(err){
+    document.getElementById('statusText').textContent = 'Mất kết nối, đang thử lại...';
+  }
+}
+
+document.getElementById('setupBtn').onclick = async ()=>{
+  const startDate = document.getElementById('startDateInput').value;
+  const numDays = parseInt(document.getElementById('numDaysInput').value, 10);
+  if(!startDate || !numDays || numDays < 1){
+    alert('Vui lòng nhập ngày bắt đầu và số ngày hợp lệ.');
+    return;
+  }
+  let pin = adminPin;
+  if(!config){
+    pin = prompt('Đặt mã PIN quản trị (để bạn đăng nhập lại Admin từ máy khác sau này):');
+    if(!pin){ alert('Cần đặt mã PIN để tạo lịch.'); return; }
+  }
+  try{
+    const body = config
+      ? {startDate, numDays, providedPin: pin}
+      : {startDate, numDays, adminPin: pin};
+    await api('/api/config', {method:'POST', body: JSON.stringify(body)});
+    setAdminState(true, pin);
+    await pollLoop();
+  }catch(err){
+    alert('Có lỗi khi lưu lịch: ' + err.message);
+  }
+};
+
+document.getElementById('adminLoginLink').onclick = async (e)=>{
+  e.preventDefault();
+  const pin = prompt('Nhập mã quản trị (PIN) để đăng nhập Admin:');
+  if(pin === null) return;
+  try{
+    await api('/api/admin-login', {method:'POST', body: JSON.stringify({pin})});
+    setAdminState(true, pin);
+    render();
+  }catch(err){
+    alert(err.message);
+  }
+};
+
+document.getElementById('adminLogoutLink').onclick = (e)=>{
+  e.preventDefault();
+  setAdminState(false, null);
+  render();
+};
+
+document.getElementById('copyLinkBtn').onclick = async ()=>{
+  const url = window.location.origin + window.location.pathname;
+  try{
+    await navigator.clipboard.writeText(url);
+    const btn = document.getElementById('copyLinkBtn');
+    const old = btn.textContent;
+    btn.textContent = 'Đã sao chép!';
+    setTimeout(()=>{ btn.textContent = old; }, 1500);
+  }catch(e){
+    prompt('Sao chép link bên dưới để gửi cho CTV:', url);
+  }
+};
+
+document.getElementById('exportBtn').onclick = ()=>{
+  window.location.href = '/api/export';
+};
+
+// init
+(async function init(){
+  try{
+    adminPin = localStorage.getItem('duty_admin_pin');
+  }catch(e){ adminPin = null; }
+
+  if(adminPin){
+    try{
+      await api('/api/admin-login', {method:'POST', body: JSON.stringify({pin: adminPin})});
+      isAdmin = true;
+    }catch(e){
+      isAdmin = false;
+      adminPin = null;
+    }
+  }
+  updateRoleUI();
+
+  const today = new Date();
+  document.getElementById('startDateInput').value = fmtDate(today);
+
+  await pollLoop();
+  pollTimer = setInterval(pollLoop, 2000);
+})();
+</script>
+</body>
+</html>
