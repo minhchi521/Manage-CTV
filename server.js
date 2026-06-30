@@ -1,11 +1,45 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
-const XLSX = require('xlsx');
+const ExcelJS = require('exceljs');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const DATA_FILE = path.join(__dirname, 'data.json');
+
+const LOCATIONS = ['Sư Vạn Hạnh', 'Hóc Môn'];
+const SHIFTS = [
+  { key: 'sang', label: 'Buổi sáng' },
+  { key: 'chieu', label: 'Buổi chiều' }
+];
+const DOW = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+
+function pad2(n){ return String(n).padStart(2,'0'); }
+function fmtDateISO(d){ return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; }
+function fmtDateVN(d){ return `${pad2(d.getDate())}/${pad2(d.getMonth()+1)}/${d.getFullYear()}`; }
+
+// Generates `count` working days (Mon-Fri only) starting from startDateStr, skipping Sat/Sun.
+function getWorkdayDateList(startDateStr, count){
+  const list = [];
+  const cur = new Date(startDateStr + 'T00:00:00');
+  while(list.length < count){
+    const dow = cur.getDay();
+    if(dow !== 0 && dow !== 6){
+      list.push(new Date(cur));
+    }
+    cur.setDate(cur.getDate() + 1);
+  }
+  return list;
+}
+
+// Monday-aligned week key for grouping into "Tuần" blocks.
+function mondayKey(d){
+  const dow = d.getDay();
+  const diff = dow === 0 ? -6 : 1 - dow;
+  const monday = new Date(d);
+  monday.setDate(d.getDate() + diff);
+  return fmtDateISO(monday);
+}
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
@@ -108,52 +142,128 @@ app.post('/api/days/:date/remove', (req, res) => {
   res.json({ ok: true, days: data.days });
 });
 
-// Export to xlsx
-app.get('/api/export', (req, res) => {
+// Export to xlsx matching the official office-duty schedule layout
+app.get('/api/export', async (req, res) => {
   const data = loadData();
   if (!data.config) return res.status(400).send('Chưa có lịch để xuất.');
 
-  const LOCATIONS = ['Sư Vạn Hạnh', 'Hóc Môn'];
-  const SHIFTS = [
-    { key: 'sang', label: 'Buổi sáng (08g00 - 12g00)' },
-    { key: 'chieu', label: 'Buổi chiều (13g00/13g30 - 16g00/16g30)' }
+  const dates = getWorkdayDateList(data.config.startDate, data.config.numDays);
+
+  // group dates into weeks (Mon-aligned)
+  const weeks = [];
+  let curWeekKey = null;
+  let curWeek = null;
+  dates.forEach(d => {
+    const wk = mondayKey(d);
+    if (wk !== curWeekKey) {
+      curWeekKey = wk;
+      curWeek = [];
+      weeks.push(curWeek);
+    }
+    curWeek.push(d);
+  });
+
+  const monthLabel = (() => {
+    const first = dates[0] || new Date();
+    return `THÁNG ${first.getMonth() + 1}/${first.getFullYear()}`;
+  })();
+
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Lich truc', { views: [{ showGridLines: false }] });
+
+  ws.columns = [
+    { width: 8 },   // Tuần
+    { width: 13 },  // Ngày trực
+    { width: 12 },  // Cơ sở
+    { width: 42 },  // Buổi sáng
+    { width: 42 }   // Buổi chiều
   ];
-  const DOW = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 
-  const start = new Date(data.config.startDate + 'T00:00:00');
-  const rows = [['Ngày', 'Thứ', 'Cơ sở', 'Buổi', 'Họ tên', 'MSSV', 'Số điện thoại']];
+  const thinBorder = { style: 'thin', color: { argb: 'FF999999' } };
+  const allBorders = { top: thinBorder, left: thinBorder, bottom: thinBorder, right: thinBorder };
+  const greenFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9EAD3' } };
+  const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F3F3' } };
 
-  for (let i = 0; i < data.config.numDays; i++) {
-    const d = new Date(start);
-    d.setDate(start.getDate() + i);
-    const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0');
-    const dateStr = `${y}-${m}-${day}`;
-    const dateVN = `${day}/${m}/${y}`;
+  // Title rows
+  ws.mergeCells(1, 1, 1, 5);
+  const titleCell = ws.getCell(1, 1);
+  titleCell.value = 'LỊCH TRỰC VĂN PHÒNG PHÒNG CHÍNH TRỊ - CÔNG TÁC SINH VIÊN';
+  titleCell.font = { bold: true, size: 13 };
+  titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
-    LOCATIONS.forEach(loc => {
-      SHIFTS.forEach(shift => {
-        const slotKey = loc + '__' + shift.key;
-        const regs = (data.days[dateStr] && data.days[dateStr][slotKey]) || [];
-        if (regs.length === 0) {
-          rows.push([dateVN, DOW[d.getDay()], loc, shift.label, 'Không có sinh viên trực', '', '']);
-        } else {
-          regs.forEach(r => {
-            rows.push([dateVN, DOW[d.getDay()], loc, shift.label, r.name, r.mssv, r.phone]);
-          });
-        }
+  ws.mergeCells(2, 1, 2, 5);
+  const subTitleCell = ws.getCell(2, 1);
+  subTitleCell.value = monthLabel;
+  subTitleCell.font = { bold: true, size: 11 };
+  subTitleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+  // Header row
+  const headerRowIdx = 3;
+  const headers = ['TUẦN', 'NGÀY TRỰC', 'CƠ SỞ', 'BUỔI SÁNG\n(từ 08g00 đến 12g00)', 'BUỔI CHIỀU\n(HM: từ 13g00 đến 16g00 / SVH: từ 13g30 đến 16g30)'];
+  headers.forEach((h, i) => {
+    const cell = ws.getCell(headerRowIdx, i + 1);
+    cell.value = h;
+    cell.font = { bold: true };
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    cell.fill = headerFill;
+    cell.border = allBorders;
+  });
+  ws.getRow(headerRowIdx).height = 32;
+
+  let rowIdx = headerRowIdx + 1;
+
+  weeks.forEach((weekDates, weekIdx) => {
+    const weekStartRow = rowIdx;
+
+    weekDates.forEach(d => {
+      const dateStartRow = rowIdx;
+      const dateKey = fmtDateISO(d);
+
+      LOCATIONS.forEach(loc => {
+        const row = ws.getRow(rowIdx);
+        row.getCell(3).value = loc;
+        row.getCell(3).alignment = { horizontal: 'center', vertical: 'middle' };
+        row.getCell(3).border = allBorders;
+
+        SHIFTS.forEach((shift, shiftIdx) => {
+          const slotKey = loc + '__' + shift.key;
+          const regs = (data.days[dateKey] && data.days[dateKey][slotKey]) || [];
+          const cell = row.getCell(4 + shiftIdx);
+          cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+          cell.border = allBorders;
+          if (regs.length === 0) {
+            cell.value = 'Không có sinh viên trực';
+            cell.fill = greenFill;
+          } else {
+            cell.value = regs.map(r => `${r.name} - ${r.mssv} - ${r.phone}`).join('\n');
+          }
+        });
+
+        row.getCell(1).border = allBorders;
+        row.getCell(2).border = allBorders;
+        rowIdx++;
       });
-    });
-  }
 
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols'] = [{ wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 24 }, { wch: 24 }, { wch: 14 }, { wch: 14 }];
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Lich truc');
-  const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      // merge "Ngày trực" cell across the 2 location rows for this date
+      ws.mergeCells(dateStartRow, 2, rowIdx - 1, 2);
+      const dateCell = ws.getCell(dateStartRow, 2);
+      dateCell.value = fmtDateVN(d);
+      dateCell.alignment = { horizontal: 'center', vertical: 'middle' };
+      dateCell.font = { bold: true };
+    });
+
+    // merge "Tuần" cell across all rows of this week
+    ws.mergeCells(weekStartRow, 1, rowIdx - 1, 1);
+    const weekCell = ws.getCell(weekStartRow, 1);
+    weekCell.value = weekIdx + 1;
+    weekCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    weekCell.font = { bold: true };
+  });
 
   res.setHeader('Content-Disposition', 'attachment; filename="Lich_truc_VP.xlsx"');
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.send(buf);
+  await wb.xlsx.write(res);
+  res.end();
 });
 
 app.get('*', (req, res) => {

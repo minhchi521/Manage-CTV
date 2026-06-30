@@ -7,7 +7,7 @@
   },
   "dependencies": {
     "express": "^4.19.2",
-    "xlsx": "^0.18.5"
+    "exceljs": "^4.4.0"
   },
   "engines": {
     "node": ">=18"

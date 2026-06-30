@@ -112,7 +112,7 @@
         <input type="date" id="startDateInput">
       </div>
       <div>
-        <label>Số ngày trực</label>
+        <label>Số ngày trực (Thứ 2 - Thứ 6)</label>
         <input type="number" id="numDaysInput" min="1" max="60" value="14" style="width:90px;">
       </div>
       <div>
@@ -196,11 +196,13 @@ function setAdminState(on, pin){
 function getDateList(){
   if(!config) return [];
   const list = [];
-  const start = new Date(config.startDate + 'T00:00:00');
-  for(let i=0;i<config.numDays;i++){
-    const d = new Date(start);
-    d.setDate(start.getDate()+i);
-    list.push(fmtDate(d));
+  const cur = new Date(config.startDate + 'T00:00:00');
+  while(list.length < config.numDays){
+    const dow = cur.getDay();
+    if(dow !== 0 && dow !== 6){
+      list.push(fmtDate(cur));
+    }
+    cur.setDate(cur.getDate() + 1);
   }
   return list;
 }
